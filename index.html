@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#18251f"><link rel="manifest" href="manifest.webmanifest">
+<title>Timber Billing — Batch</title>
+<style>
+:root{--bg:#f4f1e9;--paper:#fffdf8;--ink:#18251f;--muted:#6b756e;--gold:#a87938;--line:#e3ddcf;--green:#246447;--red:#a33d32}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px system-ui,-apple-system,Segoe UI,sans-serif}
+header{background:var(--ink);color:white;padding:17px 18px;position:sticky;top:0;z-index:5}header h1{margin:0;font-size:21px;letter-spacing:.08em}header small{color:#d5c4a7}
+main{max-width:950px;margin:auto;padding:13px;display:grid;gap:13px}.card{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:15px;box-shadow:0 2px 8px #33220b0a}
+h2{font-size:17px;margin:0 0 11px}.row{display:flex;gap:9px;flex-wrap:wrap}.row>*{flex:1;min-width:0}
+label{display:block;font-size:13px;color:var(--muted);margin:0 0 5px}
+input,textarea{width:100%;padding:11px;border:1px solid #d7d0c2;border-radius:10px;background:#fff;color:var(--ink);font:inherit;min-width:0}
+textarea{min-height:105px;resize:vertical;line-height:1.7}
+button{border:0;border-radius:10px;padding:12px 14px;font:600 15px system-ui;cursor:pointer;background:var(--ink);color:white}button:active{transform:scale(.985)}button.gold{background:var(--gold)}button.light{background:#eee8dc;color:var(--ink)}button.red{background:#f5e6e2;color:var(--red)}
+.canvasbox{border:2px dashed #c9b58f;border-radius:12px;background:white;overflow:hidden;touch-action:none;position:relative}
+canvas{display:block;width:100%;height:245px;touch-action:none;user-select:none;-webkit-user-select:none}
+.hint{font-size:12px;color:var(--muted);line-height:1.5;margin:7px 0}
+.actions{display:flex;gap:8px;flex-wrap:wrap}.actions button{flex:1}
+.note{background:#f5eee0;border-radius:10px;padding:10px;font-size:13px;color:#6c542f;line-height:1.5}
+.previewrow{display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:6px;align-items:end;padding:10px 0;border-bottom:1px solid var(--line)}
+.previewrow input{padding:9px}.previewrow small{display:block;color:var(--muted);font-size:11px}
+.result{background:#edf4ee;border-radius:12px;padding:12px;display:flex;justify-content:space-between;align-items:center;margin-top:10px}
+.big{font-size:23px;font-weight:800;color:var(--green);font-variant-numeric:tabular-nums}
+.total{display:flex;justify-content:space-between;padding:6px 0}.grand{font-size:22px;font-weight:800}
+.item{padding:10px 0;border-bottom:1px solid var(--line)}.muted{color:var(--muted);font-size:13px}
+@media(min-width:780px){main{grid-template-columns:1fr 1fr}.wide{grid-column:1/-1}}
+@media(max-width:430px){.previewrow{grid-template-columns:1fr 1fr 1fr}.previewrow button{grid-column:1/-1}}
+@media print{header,.no-print,footer{display:none!important}body{background:white}.card{box-shadow:none;border:0}main{display:block;padding:0}}
+</style></head><body>
+<header><h1>TIMBER BILLING</h1><small>Batch dimension entry · CFT · ₹ INR</small></header>
+<main>
+<section class="card wide">
+<h2>Bill details</h2><div class="row">
+<div><label>Customer</label><input id="customer" placeholder="Customer name"></div>
+<div><label>Date</label><input id="date" type="date"></div>
+<div><label>Bill number</label><input id="billno"></div></div>
+</section>
+<section class="card wide">
+<h2>1. Write all timber dimensions</h2>
+<div class="canvasbox"><canvas id="pad"></canvas></div>
+<p class="hint">Write each measurement on a separate line, for example 6 × 4 × 7, then 5 × 3 × 8. Finger and stylus drawing are supported. Use Undo or Clear if needed.</p>
+<div class="actions no-print"><button class="light" id="undo">Undo stroke</button><button class="light" id="clear">Clear writing</button></div>
+<div class="note" style="margin-top:10px"><b>Recognition status:</b> This build captures your handwriting, but does not yet convert ink into text automatically. An online handwriting/OCR service and its access credentials are needed for genuine automatic recognition. You can use the editable transcription box below to test the full batch calculation and confirmation workflow now.</div>
+<h2 style="margin-top:15px">2. Recognised text / corrections</h2>
+<label>Enter or correct one dimension per line</label>
+<textarea id="expressions" placeholder="6 x 4 x 7&#10;5 x 3 x 8&#10;4 x 4 x 5"></textarea>
+<div class="actions no-print" style="margin-top:9px"><button class="gold" id="analyse">Analyse calculations</button><button class="light" id="cleartext">Clear text</button></div>
+</section>
+<section class="card">
+<h2>3. Analysis preview — edit before confirming</h2>
+<div class="row">
+<div><label>Rate per CFT (₹)</label><input id="rate" type="number" min="0" step="any" inputmode="decimal" placeholder="Enter rate"></div>
+<div><label>Default pieces per line</label><input id="defaultqty" type="number" min="1" step="1" value="1" inputmode="numeric"></div>
+</div>
+<div id="preview" class="muted" style="padding:16px 0">Write or enter dimensions, then select Analyse.</div>
+<div class="result"><span>Preview volume</span><span class="big" id="previewcft">0.0000 CFT</span></div>
+<div class="total"><span>Preview amount</span><b id="previewamount">₹ 0.00</b></div>
+<button class="gold no-print" id="confirm" style="width:100%;margin-top:8px" disabled>Confirm and add all rows to bill</button>
+</section>
+<section class="card">
+<h2>4. Confirmed bill</h2><div id="billitems" class="muted">No confirmed items yet.</div>
+<div class="total"><span>Total pieces</span><b id="pieces">0</b></div>
+<div class="total"><span>Total CFT</span><b id="billcft">0.0000</b></div>
+<div class="total grand"><span>Bill total</span><span id="billamount">₹ 0.00</span></div>
+<label style="margin-top:10px">Advance received (₹)</label><input id="advance" type="number" min="0" step="any" value="0">
+<div class="result"><span>Balance due</span><span class="big" id="balance">₹ 0.00</span></div>
+<div class="actions no-print" style="margin-top:12px"><button id="save">Save bill</button><button class="light" id="print">Print / PDF</button><button class="light" id="backup">Export backup</button></div>
+<div id="savedmsg" class="hint"></div>
+</section>
+</main><footer class="hint" style="text-align:center">Timber Billing v1.1 · Local-first batch workflow</footer>
+<script>
+const $=id=>document.getElementById(id),money=n=>'₹ '+Number(n||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+let strokes=[],active=null,previewRows=[],confirmed=[],saved=[];
+const canvas=$('pad'),ctx=canvas.getContext('2d');
+function resizeCanvas(){
+ const rect=canvas.getBoundingClientRect(),dpr=Math.max(1,window.devicePixelRatio||1);
+ const old=document.createElement('canvas');old.width=canvas.width;old.height=canvas.height;old.getContext('2d').drawImage(canvas,0,0);
+ canvas.width=Math.round(rect.width*dpr);canvas.height=Math.round(rect.height*dpr);
+ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#fff';ctx.fillRect(0,0,rect.width,rect.height);
+ if(old.width&&old.height)ctx.drawImage(old,0,0,old.width,old.height,0,0,rect.width,rect.height);
+ redraw();
+}
+function redraw(){let r=canvas.getBoundingClientRect();ctx.clearRect(0,0,r.width,r.height);ctx.fillStyle='#fff';ctx.fillRect(0,0,r.width,r.height);ctx.strokeStyle='#17251e';ctx.lineWidth=3.2;ctx.lineCap='round';ctx.lineJoin='round';for(const s of strokes){ctx.beginPath();s.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.stroke();}}
+function pos(e){let r=canvas.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}}
+canvas.addEventListener('pointerdown',e=>{e.preventDefault();canvas.setPointerCapture(e.pointerId);active=[pos(e)];strokes.push(active);redraw()});
+canvas.addEventListener('pointermove',e=>{if(!active)return;e.preventDefault();active.push(pos(e));redraw()});
+function endStroke(){active=null}
+canvas.addEventListener('pointerup',endStroke);canvas.addEventListener('pointercancel',endStroke);canvas.addEventListener('lostpointercapture',endStroke);
+$('undo').onclick=()=>{strokes.pop();redraw()};$('clear').onclick=()=>{strokes=[];redraw()};window.addEventListener('resize',resizeCanvas);
+function parseLines(){
+ let lines=$('expressions').value.split(/\n+/).map(s=>s.trim()).filter(Boolean),rows=[];
+ for(let i=0;i<lines.length;i++){
+  let s=lines[i].replace(/[×✕Xx*]/g,' ').replace(/[=]/g,' ').replace(/,/g,' ');
+  let nums=s.match(/\d+(?:\.\d+)?/g);
+  if(!nums||nums.length<3){rows.push({raw:lines[i],error:'Could not find three dimensions'});continue}
+  let [t,w,l]=nums.slice(0,3).map(Number);
+  rows.push({raw:lines[i],t,w,l,q:Math.max(1,Math.floor(Number($('defaultqty').value)||1)),valid:t>0&&w>0&&l>0});
+ }
+ return rows;
+}
+function renderPreview(){
+ let rate=Math.max(0,Number($('rate').value)||0),valid=previewRows.filter(x=>x.valid);
+ let cft=valid.reduce((a,x)=>a+x.t*x.w*x.l/144*x.q,0);
+ let amount=cft*rate;
+ $('previewcft').textContent=cft.toFixed(4)+' CFT';$('previewamount').textContent=money(amount);
+ $('confirm').disabled=!valid.length;
+ $('preview').innerHTML=previewRows.length?previewRows.map((x,i)=>x.valid?
+ `<div class="previewrow"><div><small>Thickness (in)</small><input type="number" step="any" data-i="${i}" data-k="t" value="${x.t}"></div><div><small>Width (in)</small><input type="number" step="any" data-i="${i}" data-k="w" value="${x.w}"></div><div><small>Length (ft)</small><input type="number" step="any" data-i="${i}" data-k="l" value="${x.l}"></div><button class="red" data-del="${i}">Remove</button><div class="muted" style="grid-column:1/-1">${x.q} piece(s) · ${(x.t*x.w*x.l/144*x.q).toFixed(4)} CFT · ${money(x.t*x.w*x.l/144*x.q*rate)}</div></div>`
+ :`<div class="item"><b>Line ${i+1}: ${x.raw}</b><div style="color:#a33d32">${x.error}</div></div>`).join(''):'No rows analysed yet.';
+ $('preview').querySelectorAll('[data-i]').forEach(el=>el.addEventListener('input',()=>{previewRows[Number(el.dataset.i)][el.dataset.k]=Number(el.value);previewRows[Number(el.dataset.i)].valid=['t','w','l'].every(k=>previewRows[Number(el.dataset.i)][k]>0);renderPreview()}));
+ $('preview').querySelectorAll('[data-del]').forEach(el=>el.onclick=()=>{previewRows.splice(Number(el.dataset.del),1);renderPreview()});
+}
+$('analyse').onclick=()=>{previewRows=parseLines();renderPreview()};
+$('rate').addEventListener('input',renderPreview);$('defaultqty').addEventListener('input',()=>{if(previewRows.length){previewRows=parseLines();renderPreview()}});
+$('cleartext').onclick=()=>{$('expressions').value='';previewRows=[];renderPreview()};
+$('confirm').onclick=()=>{let rate=Math.max(0,Number($('rate').value)||0);previewRows.filter(x=>x.valid).forEach(x=>{let each=x.t*x.w*x.l/144;confirmed.push({t:x.t,w:x.w,l:x.l,q:x.q,each,total:each*x.q,rate,amount:each*x.q*rate})});renderBill();previewRows=[];renderPreview();$('expressions').value='';};
+function billTotals(){return {q:confirmed.reduce((a,x)=>a+x.q,0),cft:confirmed.reduce((a,x)=>a+x.total,0),amount:confirmed.reduce((a,x)=>a+x.amount,0)}}
+function renderBill(){let t=billTotals();$('billitems').innerHTML=confirmed.length?confirmed.map((x,i)=>`<div class="item"><b>${i+1}. ${x.t} × ${x.w} × ${x.l}</b><div class="muted">${x.q} pcs · ${x.total.toFixed(4)} CFT · ${money(x.rate)}/CFT</div><b>${money(x.amount)}</b></div>`).join(''):'No confirmed items yet.';$('pieces').textContent=t.q;$('billcft').textContent=t.cft.toFixed(4);$('billamount').textContent=money(t.amount);$('balance').textContent=money(t.amount-(Number($('advance').value)||0))}
+$('advance').oninput=renderBill;
+function data(){let t=billTotals();return {customer:$('customer').value,date:$('date').value,billno:$('billno').value,items:confirmed,qty:t.q,cft:t.cft,total:t.amount,advance:Number($('advance').value)||0,balance:t.amount-(Number($('advance').value)||0),savedAt:new Date().toISOString()}}
+$('save').onclick=()=>{if(!confirmed.length){alert('Confirm at least one row first.');return}try{saved=JSON.parse(localStorage.getItem('timberBatchBills')||'[]')}catch{saved=[]}saved.push(data());localStorage.setItem('timberBatchBills',JSON.stringify(saved));$('savedmsg').textContent='Bill saved on this device.'};
+$('print').onclick=()=>{if(!confirmed.length){alert('No confirmed items to print.');return}window.print()};
+$('backup').onclick=()=>{let b=localStorage.getItem('timberBatchBills')||'[]',a=document.createElement('a'),u=URL.createObjectURL(new Blob([b],{type:'application/json'}));a.href=u;a.download='timber-billing-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};
+$('date').value=new Date().toISOString().slice(0,10);$('billno').value='TB-'+Date.now().toString().slice(-6);
+resizeCanvas();renderBill();renderPreview();
+if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('./sw.js').catch(()=>{});
+</script></body></html>
